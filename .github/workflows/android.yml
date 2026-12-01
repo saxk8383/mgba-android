@@ -1,0 +1,60 @@
+
+name: Build JoJo GBA APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android tools
+        run: |
+          sdkmanager "platforms;android-34"
+          sdkmanager "build-tools;34.0.0"
+          sdkmanager "ndk;26.3.11579264"
+          sdkmanager "cmake;3.22.1"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Download SDL2
+        run: |
+          git clone --depth 1 \
+            --branch release-2.30.9 \
+            https://github.com/libsdl-org/SDL.git SDL2
+
+      - name: Build APK
+        working-directory: src/platform/android
+        env:
+          SDL2_SRC: ${{ github.workspace }}/SDL2
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/26.3.11579264"
+          gradle --version
+          chmod +x build-apk.sh
+          ./build-apk.sh --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: JoJo-GBA-APK
+          path: src/platform/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          
